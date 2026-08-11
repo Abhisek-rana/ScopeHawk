@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ScopeHawk VAPT Report — {{ target }}</title>
+<style>
+    @page {
+        size: A4;
+        margin: 2.2cm 1.8cm;
+        @bottom-center {
+            content: "ScopeHawk VAPT Report — Confidential — Page " counter(page) " of " counter(pages);
+            font-size: 8pt;
+            color: #888888;
+        }
+    }
+
+    body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #1a1a1a; font-size: 10.5pt; line-height: 1.55; }
+    h1, h2, h3, h4 { color: #0f2540; margin-top: 0; }
+    a { color: #1a5276; }
+
+    /* ---------- Cover ---------- */
+    .cover { text-align: center; padding-top: 4cm; page-break-after: always; }
+    .cover .brand { font-size: 14pt; letter-spacing: 3px; color: #888; text-transform: uppercase; }
+    .cover h1 { font-size: 26pt; margin-top: 0.5cm; }
+    .cover .target-name { font-size: 16pt; color: #444; margin-top: 0.3cm; }
+    .cover .meta-table { margin: 1.5cm auto 0 auto; border-collapse: collapse; }
+    .cover .meta-table td { padding: 6px 18px; text-align: left; font-size: 10pt; border-bottom: 1px solid #eee; }
+    .cover .meta-table td:first-child { color: #777; font-weight: 600; }
+    .overall-risk-badge { display: inline-block; margin-top: 1.2cm; padding: 10px 30px; border-radius: 6px; font-size: 13pt; font-weight: 700; color: #fff; }
+
+    /* ---------- Confidentiality Page ---------- */
+    .confidential-page { page-break-after: always; padding-top: 3cm; }
+    .confidential-page h2 { border-bottom: 2px solid #0f2540; padding-bottom: 6px; }
+    .confidential-page p { font-size: 9.5pt; color: #333; margin-bottom: 12px; text-align: justify; }
+
+    /* ---------- TOC ---------- */
+    .toc-page { page-break-after: always; }
+    .toc-page h2 { border-bottom: 2px solid #0f2540; padding-bottom: 6px; }
+    .toc-list { list-style: none; padding: 0; margin-top: 20px; }
+    .toc-list li { display: table; width: 100%; padding: 6px 0; border-bottom: 1px dotted #ccc; font-size: 10.5pt; }
+    .toc-list li span.title { display: table-cell; }
+    .toc-list li span.num { display: table-cell; text-align: right; color: #777; width: 40px; }
+
+    /* ---------- Severity Colors ---------- */
+    .sev-CRITICAL { background-color: #8B0000; }
+    .sev-HIGH     { background-color: #D9534F; }
+    .sev-MEDIUM   { background-color: #E0A800; }
+    .sev-LOW      { background-color: #5BC0DE; }
+    .sev-NONE, .sev-UNKNOWN, .sev-INFO { background-color: #9E9E9E; }
+
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 4px; font-size: 8.5pt; font-weight: 700; color: #fff; }
+    .exploit-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 8pt; font-weight: 600; margin-left: 6px; }
+    .exploit-badge.exploitable { background-color: #FCE8E6; color: #8B0000; border: 1px solid #D9534F; }
+    .exploit-badge.no-exploit { background-color: #EEF3EE; color: #4A6B4A; border: 1px solid #A9C8A9; }
+
+    /* ---------- Section Layout ---------- */
+    section { margin-bottom: 1.2cm; }
+    .section-divider { border-bottom: 2px solid #0f2540; padding-bottom: 4px; margin-bottom: 12px; }
+
+    /* ---------- Executive Summary ---------- */
+    .summary-grid { display: table; width: 100%; margin-top: 10px; }
+    .summary-cell { display: table-cell; width: 25%; text-align: center; padding: 14px 6px; border: 1px solid #ddd; }
+    .summary-cell .num { font-size: 22pt; font-weight: 700; color: #0f2540; }
+    .summary-cell .label { font-size: 8.5pt; color: #777; text-transform: uppercase; margin-top: 4px; }
+
+    /* ---------- Generic Tables ---------- */
+    table.data-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 9.5pt; }
+    table.data-table th { background-color: #0f2540; color: #fff; padding: 8px; text-align: left; font-size: 8.5pt; text-transform: uppercase; }
+    table.data-table td { padding: 8px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+    table.data-table tr:nth-child(even) { background-color: #fafafa; }
+
+    /* ---------- Detailed CVE Cards ---------- */
+    .port-block { margin-bottom: 0.8cm; page-break-before: always; }
+    .port-block:first-of-type { page-break-before: avoid; }
+    .port-header { background-color: #f0f4f8; padding: 10px 14px; border-left: 4px solid #0f2540; margin-bottom: 8px; }
+    .port-header .port-title { font-size: 12pt; font-weight: 700; }
+    .port-header .port-sub { font-size: 9pt; color: #666; }
+
+    .cve-card { border: 1px solid #d5d5d5; border-radius: 4px; padding: 12px 16px; margin-bottom: 12px; page-break-inside: avoid; break-inside: avoid; }
+    .cve-card .cve-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .cve-card .cve-id { font-weight: 700; font-size: 11pt; }
+    .cve-card .cve-badges { text-align: right; flex-shrink: 0; white-space: nowrap; }
+    .cve-card .cve-desc { font-size: 9.3pt; color: #333; margin: 8px 0; text-align: justify; }
+    .cve-card .cve-meta { font-size: 8.5pt; color: #777; margin-bottom: 8px; }
+    .cve-card .cve-meta span { margin-right: 14px; }
+
+    .subsection-title { font-size: 9.5pt; font-weight: 700; color: #0f2540; margin: 10px 0 4px 0; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .exploit-source-block { margin-bottom: 8px; }
+    .exploit-source-heading {
+        font-size: 9pt; font-weight: 700; color: #fff; background-color: #1a5276;
+        padding: 3px 8px; display: inline-block; border-radius: 3px; margin-bottom: 5px;
+    }
+    .exploit-entry {
+        font-size: 8.8pt; color: #333; background-color: #fafafa; border: 1px solid #e5e5e5;
+        border-radius: 3px; padding: 8px 10px; margin-bottom: 6px;
+    }
+    .exploit-entry > div { margin-bottom: 3px; }
+    .exploit-entry code {
+        background-color: #eef1f4; padding: 2px 5px; border-radius: 3px;
+        font-family: 'Courier New', monospace; font-size: 8.3pt; color: #0f2540;
+    }
+    .not-found {
+        font-size: 8.8pt; color: #999; font-style: italic; padding: 4px 0 8px 4px;
+    }
+
+    .recommendation-box { background-color: #f0f6fb; border-left: 3px solid #1a5276; padding: 8px 12px; font-size: 8.8pt; color: #1a3a52; margin-top: 8px; }
+    .port-remediation-summary { background-color: #eaf2e8; border-left: 3px solid #4A6B4A; padding: 10px 14px; font-size: 9pt; color: #2d4a2d; margin-top: 10px; }
+
+    .no-findings { text-align: center; color: #4A6B4A; background-color: #EEF3EE; border: 1px solid #A9C8A9; padding: 14px; border-radius: 4px; font-size: 10pt; }
+    .no-exploit-note { font-size: 8.8pt; color: #4A6B4A; font-style: italic; }
+</style>
+</head>
+<body>
+
+<!-- ============== COVER ============== -->
+<div class="cover">
+    <div class="brand">ScopeHawk</div>
+    <h1>Vulnerability Assessment &amp; Penetration Test Report</h1>
+    <div class="target-name">{{ target }}</div>
+    <table class="meta-table">
+        <tr><td>Scan Date</td><td>{{ scan_date }}</td></tr>
+        <tr><td>Scan Type</td><td>{{ scan_type_used }}</td></tr>
+        <tr><td>Open Ports Identified</td><td>{{ open_ports|length }}</td></tr>
+        <tr><td>Total Findings (CVEs)</td><td>{{ total_cves }}</td></tr>
+    </table>
+    <div class="overall-risk-badge sev-{{ overall_risk_severity }}">
+        Overall Risk: {{ overall_risk_severity }}{% if overall_max_cvss %} (CVSS {{ overall_max_cvss }}){% endif %}
+    </div>
+</div>
+
+<!-- ============== CONFIDENTIALITY NOTICE ============== -->
+<div class="confidential-page">
+    <h2>Confidentiality Notice</h2>
+    <p>This document contains confidential and proprietary information belonging to the assessed organization.
+    It has been prepared exclusively for the intended recipient(s) and is not to be reproduced, distributed,
+    or disclosed to any third party without prior written consent.</p>
+    <p>The findings, technical details, and recommendations contained herein describe security vulnerabilities
+    identified during an automated assessment. Unauthorized access to this report, or use of its contents to
+    exploit the described vulnerabilities, may constitute a criminal offense under applicable law.</p>
+    <p>This report is intended solely for the purpose of remediation planning and risk management by authorized
+    personnel of the assessed organization.</p>
+</div>
+
+<!-- ============== TABLE OF CONTENTS ============== -->
+<div class="toc-page">
+    <h2>Table of Contents</h2>
+    <ul class="toc-list">
+        <li><span class="title">1. Executive Summary</span></li>
+        <li><span class="title">2. Scope &amp; Methodology</span></li>
+        <li><span class="title">3. Risk Rating Methodology</span></li>
+        <li><span class="title">4. Findings Summary</span></li>
+        <li><span class="title">5. Detailed Findings</span></li>
+        <li><span class="title">6. Conclusion &amp; Disclaimer</span></li>
+    </ul>
+</div>
+
+<!-- ============== 1. EXECUTIVE SUMMARY ============== -->
+<section>
+    <div class="section-divider"><h2>1. Executive Summary</h2></div>
+    <p>
+        A vulnerability assessment was conducted against <strong>{{ target }}</strong> on {{ scan_date }}
+        using ScopeHawk, an automated reconnaissance and vulnerability-correlation tool. The assessment
+        identified <strong>{{ open_ports|length }}</strong> open port(s) exposing network services, and a
+        total of <strong>{{ total_cves }}</strong> publicly disclosed vulnerabilities (CVEs) affecting those
+        services. The overall risk rating for this target is <strong>{{ overall_risk_severity }}</strong>{% if overall_max_cvss %}
+        with a maximum CVSS base score of <strong>{{ overall_max_cvss }}</strong>{% endif %}.
+    </p>
+    <p>
+        Findings were cross-referenced against public exploit repositories (Exploit-DB, the Metasploit Framework,
+        and GitHub) to determine whether working proof-of-concept or weaponized exploit code is publicly available
+        for each vulnerability. This distinction is critical for prioritization: vulnerabilities with confirmed
+        public exploits represent an immediate and demonstrable risk, while those without should still be
+        remediated but may be deprioritized relative to actively exploitable findings.
+    </p>
+
+    <div class="summary-grid">
+        <div class="summary-cell"><div class="num">{{ severity_counts.CRITICAL }}</div><div class="label">Critical</div></div>
+        <div class="summary-cell"><div class="num">{{ severity_counts.HIGH }}</div><div class="label">High</div></div>
+        <div class="summary-cell"><div class="num">{{ severity_counts.MEDIUM }}</div><div class="label">Medium</div></div>
+        <div class="summary-cell"><div class="num">{{ severity_counts.LOW }}</div><div class="label">Low</div></div>
+    </div>
+</section>
+
+<!-- ============== 2. SCOPE & METHODOLOGY ============== -->
+<section>
+    <div class="section-divider"><h2>2. Scope &amp; Methodology</h2></div>
+    <p><strong>Target(s):</strong> {{ target }}</p>
+    <p><strong>Assessment Type:</strong> External network reconnaissance and vulnerability correlation (non-intrusive by default).</p>
+    <p><strong>Methodology:</strong></p>
+    <table class="data-table">
+        <thead><tr><th>Stage</th><th>Technique</th></tr></thead>
+        <tbody>
+            <tr><td>Service Discovery</td><td>Nmap port scanning ({{ scan_type_used }}) with version detection (-sV)</td></tr>
+            <tr><td>Vulnerability Correlation</td><td>NVD (National Vulnerability Database) CPE and keyword-based CVE matching, with version-range validation</td></tr>
+            <tr><td>Exploit Intelligence</td><td>Cross-referencing against Exploit-DB, the Metasploit Framework module database, and public GitHub repositories</td></tr>
+            <tr><td>Risk Scoring</td><td>CVSS v3.x base-score severity banding (NVD standard thresholds)</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<!-- ============== 3. RISK RATING METHODOLOGY ============== -->
+<section>
+    <div class="section-divider"><h2>3. Risk Rating Methodology</h2></div>
+    <p>Each finding is assigned a severity rating based on its CVSS v3.x base score, per NVD standard thresholds:</p>
+    <table class="data-table">
+        <thead><tr><th>Severity</th><th>CVSS Range</th></tr></thead>
+        <tbody>
+            <tr><td><span class="badge sev-CRITICAL">CRITICAL</span></td><td>9.0 – 10.0</td></tr>
+            <tr><td><span class="badge sev-HIGH">HIGH</span></td><td>7.0 – 8.9</td></tr>
+            <tr><td><span class="badge sev-MEDIUM">MEDIUM</span></td><td>4.0 – 6.9</td></tr>
+            <tr><td><span class="badge sev-LOW">LOW</span></td><td>0.1 – 3.9</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<!-- ============== 4. FINDINGS SUMMARY ============== -->
+<section>
+    <div class="section-divider"><h2>4. Findings Summary</h2></div>
+    {% if open_ports %}
+    <table class="data-table">
+        <thead><tr><th>Port</th><th>Service</th><th>Version</th><th>CVE Count</th><th>Max CVSS</th><th>Risk</th></tr></thead>
+        <tbody>
+            {% for port in open_ports %}
+            <tr>
+                <td>{{ port.port }}/{{ port.protocol }}</td>
+                <td>{{ port.service_name }}</td>
+                <td>{{ port.product }} {{ port.version }}</td>
+                <td>{{ port.cves|length }}</td>
+                <td>{{ port.port_max_cvss if port.port_max_cvss else '—' }}</td>
+                <td><span class="badge sev-{{ port.port_risk_severity }}">{{ port.port_risk_severity }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="no-findings">No open ports were identified during this assessment.</div>
+    {% endif %}
+</section>
+
+<!-- ============== 5. DETAILED FINDINGS ============== -->
+<section>
+    <div class="section-divider"><h2>5. Detailed Findings</h2></div>
+
+    {% for port in open_ports %}
+    <div class="port-block">
+        <div class="port-header">
+            <div class="port-title">Port {{ port.port }}/{{ port.protocol }} — {{ port.service_name|upper }}</div>
+            <div class="port-sub">
+                {{ port.product }} {{ port.version_full or port.version }}
+                {% if port.cpe %} &middot; {{ port.cpe }}{% endif %}
+                &middot; Fingerprint Confidence: {{ port.confidence }}
+            </div>
+        </div>
+
+        {% set plugin_finding_list = [] %}
+        {% for plugin_result in port.plugin_findings %}
+            {% for finding in plugin_result.passive_findings + plugin_result.active_findings %}
+                {% set _ = plugin_finding_list.append(finding) %}
+            {% endfor %}
+        {% endfor %}
+
+        {% if plugin_finding_list %}
+        <div class="subsection-title" style="margin-top: 0;">Misconfiguration Findings</div>
+        {% for finding in plugin_finding_list %}
+        <div class="cve-card">
+            <div class="cve-header">
+                <div class="cve-id">{{ finding.title }}</div>
+                <div class="cve-badges">
+                    <span class="badge sev-{{ finding.severity }}">{{ finding.severity }}</span>
+                </div>
+            </div>
+            <div class="cve-desc">{{ finding.description }}</div>
+            {% if finding.evidence %}
+            <div class="cve-meta"><span><strong>Evidence:</strong> {{ finding.evidence }}</span></div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        {% if port.directory_enum and port.directory_enum.discovered %}
+        <div class="subsection-title">Discovered Web Paths ({{ port.directory_enum.discovered|length }})</div>
+        <table class="data-table">
+            <thead><tr><th>Status</th><th>URL</th><th>Content Length</th></tr></thead>
+            <tbody>
+                {% for entry in port.directory_enum.discovered %}
+                <tr>
+                    <td>{{ entry.status_code }}</td>
+                    <td>{{ entry.url }}</td>
+                    <td>{{ entry.content_length }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% elif port.directory_enum and port.directory_enum.error %}
+        <div class="not-found">Web enumeration skipped: {{ port.directory_enum.error }}</div>
+        {% endif %}
+
+        {% if port.cves %}
+            {% for cve in port.cves %}
+            <div class="cve-card">
+                <div class="cve-header">
+                    <div class="cve-id">{{ cve.cve_id }}</div>
+                    <div class="cve-badges">
+                        <span class="badge sev-{{ cve.risk_severity }}">{{ cve.risk_severity }} ({{ cve.cvss_score if cve.cvss_score else 'N/A' }})</span>
+                        <span class="exploit-badge {{ 'exploitable' if cve.exploit_availability.has_known_exploit else 'no-exploit' }}">
+                            {{ cve.exploit_tag }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="cve-desc">{{ cve.description }}</div>
+
+                <div class="cve-meta">
+                    <span><strong>CWE:</strong> {{ cve.cwe_ids|join(', ') }}</span>
+                    <span><strong>CVSS Base Score:</strong> {{ cve.cvss_score if cve.cvss_score else 'N/A' }}</span>
+                    <span><strong>NVD Reported Severity:</strong> {{ cve.severity if cve.severity else 'N/A' }}</span>
+                </div>
+
+                <div class="subsection-title">Exploit Intelligence</div>
+
+                <div class="exploit-source-block">
+                    <div class="exploit-source-heading">Metasploit</div>
+                    {% if cve.exploit_availability.metasploit %}
+                        {% for ms in cve.exploit_availability.metasploit %}
+                        <div class="exploit-entry">
+                            <div><strong>Module:</strong> {{ ms.module_name }}</div>
+                            <div><strong>Description:</strong> {{ ms.description }}</div>
+                            <div><strong>Rank:</strong> {{ ms.rank_label }}</div>
+                            <div class="usage-line"><strong>Usage:</strong> <code>{{ ms.usage_command }}</code></div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="not-found">Not Found</div>
+                    {% endif %}
+                </div>
+
+                <div class="exploit-source-block">
+                    <div class="exploit-source-heading">Exploit-DB</div>
+                    {% if cve.exploit_availability.exploit_db %}
+                        {% for edb in cve.exploit_availability.exploit_db %}
+                        <div class="exploit-entry">
+                            <div><strong>Title:</strong> {{ edb.title }}</div>
+                            <div><strong>EDB-ID:</strong> {{ edb.exploit_db_id }} &middot; <strong>Type:</strong> {{ edb.type }}</div>
+                            <div><strong>Location:</strong> {{ edb.path }}</div>
+                            <div class="usage-line"><strong>Usage:</strong> <code>{{ edb.usage_command }}</code></div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="not-found">Not Found</div>
+                    {% endif %}
+                </div>
+
+                <div class="exploit-source-block">
+                    <div class="exploit-source-heading">GitHub PoC</div>
+                    {% if cve.exploit_availability.github_poc %}
+                        {% for gh in cve.exploit_availability.github_poc %}
+                        <div class="exploit-entry">
+                            <div><strong>Repository:</strong> {{ gh.repo_name }} ({{ gh.stars }}&#9733;)</div>
+                            <div><strong>URL:</strong> <a href="{{ gh.url }}">{{ gh.url }}</a></div>
+                            <div><strong>Description:</strong> {{ gh.description }}</div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="not-found">Not Found</div>
+                    {% endif %}
+                </div>
+
+                <div class="recommendation-box"><strong>Recommendation:</strong> {{ cve.recommendation }}</div>
+            </div>
+            {% endfor %}
+
+            <div class="port-remediation-summary">
+                <strong>Service-Level Remediation Guidance ({{ port.product }} {{ port.version }}):</strong>
+                {{ port.remediation_summary }}
+            </div>
+        {% else %}
+            <div class="no-findings">No known CVEs identified for this service/version.</div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</section>
+
+<!-- ============== 6. CONCLUSION & DISCLAIMER ============== -->
+<section>
+    <div class="section-divider"><h2>6. Conclusion &amp; Disclaimer</h2></div>
+    <p style="font-size: 9.3pt; color: #333; text-align: justify;">
+        This assessment identified {{ total_cves }} vulnerabilities across {{ open_ports|length }} exposed
+        service(s) on {{ target }}, with an overall risk rating of <strong>{{ overall_risk_severity }}</strong>.
+        It is recommended that findings marked as publicly exploitable be remediated as a priority, followed
+        by remaining High and Critical severity findings.
+    </p>
+    <p style="font-size: 9pt; color: #555; text-align: justify;">
+        This report was generated using ScopeHawk, an automated VAPT reconnaissance and vulnerability-mapping
+        tool. Findings are based on service/version fingerprinting (Nmap), correlated against the National
+        Vulnerability Database (NVD), and cross-referenced against public exploit repositories (Exploit-DB,
+        Metasploit Framework, and GitHub). Automated findings should be manually validated before remediation
+        action is taken, as version-based CVE correlation may occasionally include false positives depending
+        on vendor patch backporting.
+    </p>
+</section>
+
+</body>
+</html>
