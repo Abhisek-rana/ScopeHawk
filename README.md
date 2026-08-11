@@ -89,38 +89,37 @@ ScopeHawk is designed to be executed against a **single target IP** to ensure st
 Performs standard scanning (top 1000 ports) and passive checks, outputting a PDF report.
 
 ```bash
-sudo python3 scopehawk.py 192.168.1.10
+python3 scopehawk.py 192.168.1.10
 ```
 
 **Aggressive Execution (Safe Mode OFF)**
 Disables Safe Mode to allow intrusive checks, such as credential brute-forcing, null session testing, and active vulnerability probes. **Warning: Ensure you have explicit authorization before using this flag.**
 
 ```bash
-sudo python3 scopehawk.py 192.168.1.10 --unsafe
+python3 scopehawk.py 192.168.1.10 --unsafe
 ```
 
 **Aggressive Assessment (Intrusive Checks Allowed)**
 Disables Safe Mode to allow credential checks/active probes, bypasses GitHub lookups to save time, and runs an aggressive Nmap scan.
 
 ```bash
-sudo python3 scopehawk.py 10.10.10.50 --depth aggressive --unsafe --no-github
+python3 scopehawk.py 10.10.10.50 --depth aggressive --unsafe --no-github
 ```
 
 **Comprehensive Full-Port Scan with Custom Output**
 Scans all 65,535 ports, utilizes the NVD API for speed, and saves the PDF report to a specific directory.
 
 ```bash
-sudo python3 scopehawk.py 192.168.1.100 --depth full --use-api-key --output-path /home/user/reports/target_01.pdf
+python3 scopehawk.py 192.168.1.100 --depth full --use-api-key --output-path /home/user/reports/target_01.pdf
 ```
 
 **Stealthy/Slow Scan**
 Lowers the Nmap timing template to 1 (Sneaky) to evade basic intrusion detection systems, generating an HTML report.
 
 ```bash
-sudo python3 scopehawk.py 10.0.0.5 --timing 1 --output html
+python3 scopehawk.py 10.0.0.5 --timing 1 --output html
 ```
 
-**Unprivileged Scan (No Root/Sudo)**
 Forces a standard TCP Connect scan (`-sT`) if you don't have root privileges, outputting a grep-friendly text summary.
 
 ```bash
@@ -131,7 +130,7 @@ python3 scopehawk.py 172.16.0.15 --scan-type connect --output txt
 Runs a fast scan (top 100 ports) with authenticated NVD lookups and outputs machine-readable JSON for pipeline parsing.
 
 ```bash
-sudo python3 scopehawk.py 172.16.0.15 --depth quick --use-api-key --output json
+python3 scopehawk.py 172.16.0.15 --depth quick --use-api-key --output json
 ```
 
 ---
